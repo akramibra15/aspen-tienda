@@ -1,0 +1,14 @@
+{
+  "name": "aspen-tienda",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ASPEN Guatemala · Tienda en línea y panel (Supabase + Netlify). Separada del ERP.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4"
+  }
+}
