@@ -15,6 +15,18 @@ const cartSub = () => T.cartTotals(cartLive()).sub;
 const cartTot = () => T.cartTotals(cartLive());
 const maxQty = p => p.backorder ? 99 : T.stock(p);
 const drawCount = () => { const n = cartCount(); $('cn').textContent = n ? n : '' };
+/* ---------- Píxel de Meta (Facebook / Instagram) ----------
+   Se activa solo si en el panel se escribe el ID del píxel (Portada y textos → Marketing). */
+let PX = '';
+const pixelOn = () => !!(PX && window.fbq);
+const track = (ev, p) => { try { if (pixelOn()) window.fbq('track', ev, p || {}) } catch (e) {} };
+const loadPixel = () => {
+  const id = String(T.C().metaPixel || '').replace(/\D/g, ''); if (!id || PX) return; PX = id;
+  /* código base de Meta (el mismo de su página), cargado desde este archivo */
+  !function(f, b, e, v, n, t, s){ if (f.fbq) return; n = f.fbq = function(){ n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s) }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+  window.fbq('init', id); window.fbq('track', 'PageView');
+};
+const pxItem = (p, qty) => ({id:p.sku || p.id, quantity:qty || 1, item_price:T.price(p)});
 const addCart = (id, qty, color) => {
   const p = T.prod(id); if (!p) return;
   if (T.avail(p) === 'agotado') { toast('Este producto está agotado por el momento.'); return }
@@ -23,12 +35,14 @@ const addCart = (id, qty, color) => {
   if (n <= now) { toast(`Solo hay ${mx} unidades disponibles de este producto.`); return }
   if (l) l.qty = n; else CART.push({id, qty:n, color:color || ''});
   saveCart(); toast(`${p.name} se agregó a tu carrito.`, 'Ver carrito', openCart);
+  track('AddToCart', {content_ids:[p.sku || p.id], content_name:p.name, content_type:'product', contents:[pxItem(p, n - now)], value:T.r2(T.price(p) * (n - now)), currency:'GTQ'});
 };
 const addCombo = () => {
   const d = T.prod(CB.desk), c = T.prod(CB.chair); if (!d || !c) return;
   const n = Math.max(1, T.n(CB.qty)); if (n > maxQty(c)) { toast(`Solo hay ${maxQty(c)} unidades disponibles de ${c.name}.`); return }
   const id = T.uid('cb'); CART.push({id:d.id, qty:1, color:CB.dColor || (d.colors || [])[0] || '', combo:id}, {id:c.id, qty:n, color:CB.cColor || (c.colors || [])[0] || '', combo:id});
   saveCart(); toast(`Combo agregado con ${T.comboPct()}% de descuento.`, 'Ver carrito', openCart);
+  track('AddToCart', {content_ids:[d.sku || d.id, c.sku || c.id], content_name:'Combo ' + d.name + ' + ' + c.name, content_type:'product', contents:[pxItem(d, 1), pxItem(c, n)], value:T.r2((T.price(d) + T.price(c) * n) * (1 - T.comboPct() / 100)), currency:'GTQ'});
 };
 
 /* ---------- utilidades de vista ---------- */
@@ -82,7 +96,7 @@ const home = () => {
     ${comboOn() ? (() => { const d0 = comboOpts(C.comboA).find(p => p.featured) || comboOpts(C.comboA)[0], c0 = comboOpts(C.comboB).find(p => p.featured) || comboOpts(C.comboB)[0]; return d0 && c0 ? `<section class="cband"><div class="wrap"><div class="cbin"><div class="im2"><img src="${esc(img(d0))}" alt="" loading="lazy"><img src="${esc(img(c0))}" alt="" loading="lazy"><span class="pct">−${T.comboPct()}%</span></div><div class="tx"><div class="kick">Combos ASPEN</div><h2 class="h2">Escritorio + silla, <b>${T.comboPct()}% menos</b> en el total</h2><p class="lead">${esc(C.comboText)}</p><a class="btn dark" href="#/combo">Armar mi combo</a></div></div></div></section>` : '' })() : ''}
     <section class="story"><div class="wrap"><div class="im"><img src="${esc(T.src(C.storyImg))}" alt="" loading="lazy"></div>
       <div class="tx"><div class="kick">La experiencia ASPEN</div><h2 class="h2">${esc(C.storyTitle)}</h2><p>${esc(C.storyText)}</p>
-        <div class="feats"><div><b>Entrega e instalación</b><span>Coordinada con tu equipo</span></div><div><b>Materiales nobles</b><span>Madera, cuero y acero</span></div><div><b>Asesoría</b><span>Medidas y acabados</span></div></div>
+        <div class="feats"><div><b>Envío incluido</b><span>En la Ciudad de Guatemala</span></div><div><b>Materiales nobles</b><span>Madera, cuero y acero</span></div><div><b>Asesoría</b><span>Medidas y acabados</span></div></div>
         <a class="btn light" href="#/tienda">Comprar ahora</a></div></div></section>
     ${news.length ? `<section class="sec"><div class="wrap"><div class="shd"><div><div class="kick">Catálogo</div><h2 class="h2">Más para <b>tu espacio</b></h2></div><a class="lnk" href="#/tienda">Ver todo ${ico('arrow', 16)}</a></div><div class="pgrid">${news.map(card).join('')}</div></div></section>` : ''}
     ${mapLink() ? `<section class="shop"><div class="wrap"><div class="shin"><div class="tx"><div class="kick">Tienda física</div><h2 class="h2">Visita nuestro <b>showroom</b></h2><p class="lead">Ven a ver, tocar y probar cada pieza antes de decidir. Te asesoramos en persona.</p>
@@ -90,7 +104,7 @@ const home = () => {
       <div class="ctas" style="display:flex;gap:12px;flex-wrap:wrap">${wazeLink() ? `<a class="btn dark" href="${esc(wazeLink())}" target="_blank" rel="noopener">Abrir en Waze ${ico('arrow', 16)}</a>` : ''}<a class="btn ${wazeLink() ? 'out' : 'dark'}" href="${esc(mapLink())}" target="_blank" rel="noopener">Google Maps</a></div>${wazeLink() ? `<p class="fine" style="margin-top:14px">En Waze búscanos como <b>${esc(C.waze)}</b>.</p>` : ''}</div><div class="im"><img src="${esc(T.src(C.shopImg) || 'img/ydl366d16-ue.jpg')}" alt="" loading="lazy"></div></div></div></section>` : ''}
     <div class="wrap" style="padding-bottom:110px"><div class="serv">
       <div>${ico('truck', 26)}<b>Entrega a domicilio</b><span>${esc(C.shipText ? C.shipText.split('.')[0] + '.' : 'Coordinamos día y hora contigo.')}</span></div>
-      <div>${ico('tool', 26)}<b>Armado profesional</b><span>Lo dejamos listo para trabajar.</span></div>
+      <div>${ico('user', 26)}<b>Showroom</b><span>Ven a ver y probar cada pieza.</span></div>
       <div>${ico('shield', 26)}<b>Compra segura</b><span>Confirmamos cada pedido contigo.</span></div>
       <div>${ico('chat', 26)}<b>Atención personal</b><span>${esc(C.hours || 'Te asesoramos antes y después de tu compra.')}</span></div>
     </div></div>`;
@@ -103,7 +117,7 @@ const listing = catId => {
   if (F.stock) L = L.filter(p => T.avail(p) === 'stock');
   L = L.slice().sort(F.sort === 'asc' ? (a, b) => T.price(a) - T.price(b) : F.sort === 'desc' ? (a, b) => T.price(b) - T.price(a) : F.sort === 'new' ? (a, b) => String(b.created || '').localeCompare(String(a.created || '')) : (a, b) => (T.avail(a) === 'agotado') - (T.avail(b) === 'agotado') || (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || T.byOrder(a, b));
   const cats = T.cats.filter(x => T.live().some(p => p.cat === x.id));
-  return `<div class="phead"><div class="wrap"><nav class="crumb" aria-label="Ruta"><a href="#/">Inicio</a><span>/</span><span>${c ? esc(c.name) : 'Tienda'}</span></nav><h1 class="h1" style="font-size:clamp(34px,4vw,56px)">${c ? esc(c.name) : 'Toda la <b>colección</b>'}</h1><p>${esc(c ? c.blurb || '' : 'Escritorios, estaciones y sillas ejecutivas con entrega y armado.')}</p></div></div>
+  return `<div class="phead"><div class="wrap"><nav class="crumb" aria-label="Ruta"><a href="#/">Inicio</a><span>/</span><span>${c ? esc(c.name) : 'Tienda'}</span></nav><h1 class="h1" style="font-size:clamp(34px,4vw,56px)">${c ? esc(c.name) : 'Toda la <b>colección</b>'}</h1><p>${esc(c ? c.blurb || '' : 'Escritorios, estaciones y sillas ejecutivas con envío incluido en la ciudad.')}</p></div></div>
     <div class="wrap"><div class="tbar"><div class="tabs"><a href="#/tienda"${!c ? ' aria-current="page"' : ''}>Todo</a>${cats.map(x => `<a href="#/c/${esc(x.id)}"${c && c.id === x.id ? ' aria-current="page"' : ''}>${esc(x.name)}</a>`).join('')}</div><span class="sp"></span>
       <label class="chk"><input type="checkbox" data-f="stock"${F.stock ? ' checked' : ''}> Entrega inmediata</label>
       <label>Ordenar<select data-f="sort"><option value="rel">Recomendados</option><option value="asc"${F.sort === 'asc' ? ' selected' : ''}>Precio: menor a mayor</option><option value="desc"${F.sort === 'desc' ? ' selected' : ''}>Precio: mayor a menor</option></select></label>
@@ -177,7 +191,7 @@ const checkout = () => {
         <label class="f">Correo electrónico<input id="cE" type="email" autocomplete="email" value="${v('cE')}"></label>
         <div class="two"><label class="f">NIT para factura<input id="cNit" placeholder="CF" value="${v('cNit')}"></label><label class="f">Nombre en la factura<input id="cFn" placeholder="Si es distinto" value="${v('cFn')}"></label></div></div></fieldset>
       <fieldset><h2 class="st"><i>2</i>Entrega</h2><div class="radio">
-        <label><input type="radio" name="ship" value="domicilio"${CO.ship === 'domicilio' ? ' checked' : ''}><span><b>Envío a domicilio</b><small>Entrega y armado en tu oficina o casa</small></span><em>${fee || CO.ship !== 'domicilio' ? (T.n(C.shipFee) ? q(C.shipFee) : 'Sin costo') : 'Sin costo'}</em></label>
+        <label><input type="radio" name="ship" value="domicilio"${CO.ship === 'domicilio' ? ' checked' : ''}><span><b>Envío a domicilio</b><small>Te lo llevamos a tu oficina o casa</small></span><em>${fee || CO.ship !== 'domicilio' ? (T.n(C.shipFee) ? q(C.shipFee) : 'Sin costo') : 'Sin costo'}</em></label>
         <label><input type="radio" name="ship" value="recoger"${CO.ship === 'recoger' ? ' checked' : ''}><span><b>Recoger en tienda</b><small>${esc(C.address || 'Te confirmamos la dirección')}</small></span><em>Sin costo</em></label></div>
         ${CO.ship === 'domicilio' ? `<div class="fl" style="margin-top:18px"><label class="f">Dirección *<input id="cA" autocomplete="street-address" placeholder="Calle, número, edificio, oficina" value="${v('cA')}"></label><div class="two"><label class="f">Zona o municipio *<input id="cZ" placeholder="Ej. Zona 10" value="${v('cZ')}"></label><label class="f">Departamento<input id="cD" value="${v('cD') || 'Guatemala'}"></label></div></div>` : ''}</fieldset>
       <fieldset style="border:0;margin:0"><h2 class="st"><i>3</i>Pago</h2><div class="radio">
@@ -191,18 +205,32 @@ const checkout = () => {
       <div class="tot"><span>Total</span><b>${q(sub - tt.disc + fee)}</b></div>
       <p class="err" id="coErr" role="alert">${esc(CO.err)}</p>
       <button class="btn dark wide" type="button" id="placeO"${CO.busy ? ' disabled' : ''}>${CO.busy ? 'Enviando pedido…' : 'Confirmar pedido'}</button>
-      <p class="fine" style="margin-top:14px">Al confirmar, te contactamos para coordinar la entrega${CO.pay === 'transferencia' ? ' y te enviamos los datos para el pago' : ''}.</p></aside></div></div>`;
+      <p class="fine" style="margin-top:14px">${waLink('x') ? 'Al confirmar, te llevamos a WhatsApp para enviarnos tu pedido y coordinar la entrega' : 'Al confirmar, te contactamos para coordinar la entrega'}${CO.pay === 'transferencia' ? ' y el pago' : ''}.</p></aside></div></div>`;
 };
+/* mensaje de WhatsApp con todo el pedido */
+const orderMsg = o => {
+  const c = o.customer || {}, L = [`Hola ASPEN, acabo de hacer el pedido *${o.num}* en la tienda en línea.`, ''];
+  o.items.forEach(l => L.push(`• ${l.name}${l.color ? ' (' + l.color + ')' : ''} × ${l.qty} — ${q(l.price * l.qty)}${l.backorder ? ' · ' + l.backorder + ' bajo pedido' : ''}`));
+  L.push(''); if (o.disc) L.push(`Descuento combo: −${q(o.disc)}`); if (o.ship) L.push(`Envío: ${q(o.ship)}`); L.push(`*Total: ${q(o.total)}*`, '');
+  L.push(`Nombre: ${c.name}`, `Teléfono: ${c.phone}`); if (c.nit && c.nit !== 'CF') L.push(`NIT: ${c.nit}`);
+  L.push(`Entrega: ${T.SHIP[o.shipMethod] || ''}${o.shipMethod === 'domicilio' ? ' — ' + [c.address, c.zone, c.dept].filter(Boolean).join(', ') : ''}`, `Pago: ${T.PAY[o.pay] || ''}`);
+  if (o.notes) L.push(`Comentarios: ${o.notes}`);
+  return L.join('\n');
+};
+let waTimer = 0, waPending = false;
 const thanks = () => {
   let o = null; try { o = JSON.parse(sessionStorage.getItem('aspen-ultimo') || 'null') } catch (e) {}
   if (!o) return `<div class="wrap done"><h1 class="h2">Gracias por tu compra</h1><p class="lead" style="margin:16px auto 30px">Tu pedido fue recibido.</p><a class="btn dark" href="#/">Volver al inicio</a></div>`;
-  const C = T.C(), w = waLink(`Hola ASPEN, acabo de hacer el pedido ${o.num} en la tienda en línea.`);
+  const C = T.C(), w = waLink(orderMsg(o));
+  /* lleva al cliente a WhatsApp con su pedido (una sola vez por pedido; en la vista previa de Claude solo queda el botón) */
+  const auto = (w && !o.waSent && window.self === window.top) || waPending;
+  if (auto && !waPending) { waPending = true; o.waSent = true; try { sessionStorage.setItem('aspen-ultimo', JSON.stringify(o)) } catch (e) {} clearTimeout(waTimer); waTimer = setTimeout(() => { waPending = false; location.href = w }, 2500) }
   return `<div class="wrap done"><div class="ck">${ico('check', 34)}</div><div class="kick">Pedido recibido</div><h1 class="h2" style="margin-top:14px">Gracias, <b>${esc(String(o.customer.name).split(' ')[0])}</b></h1>
-    <p class="lead" style="margin:18px auto 0">Recibimos tu pedido. Un asesor te contactará al ${esc(o.customer.phone)} para confirmar los detalles y coordinar la entrega.</p>
-    <div class="num">Pedido<b>${esc(o.num)}</b></div>
+    <p class="lead" style="margin:18px auto 0">${auto ? 'Te estamos llevando a <b>WhatsApp</b> para enviarnos tu pedido y confirmarlo de inmediato…' : w ? 'Envíanos tu pedido por <b>WhatsApp</b> para confirmarlo de inmediato. También te contactaremos al ' + esc(o.customer.phone) + '.' : 'Recibimos tu pedido. Un asesor te contactará al ' + esc(o.customer.phone) + ' para confirmar los detalles y coordinar la entrega.'}</p>
+    <div class="num">Pedido<b>${esc(o.num)}</b></div>${w ? `<div style="margin-top:22px"><a class="btn dark" href="${esc(w)}" target="_blank" rel="noopener">${ico('wa', 18)} Abrir WhatsApp con mi pedido</a></div>` : ''}
     <div class="box"><h3>Resumen</h3>${o.items.map(l => `<p style="display:flex;justify-content:space-between;gap:12px;color:var(--ink2)"><span>${esc(l.name)}${l.color ? ' · ' + esc(l.color) : ''} × ${l.qty}</span><span>${q(l.price * l.qty)}</span></p>`).join('')}${o.disc ? `<p style="display:flex;justify-content:space-between;color:var(--chd)"><span>Descuento combo (${o.discPct}%)</span><span>− ${q(o.disc)}</span></p>` : ''}<p style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;color:var(--ink);font-weight:600"><span>Total</span><span>${q(o.total)}</span></p><p>${esc(T.SHIP[o.shipMethod])} · ${esc(T.PAY[o.pay])}</p>${o.shipMethod === 'recoger' && C.address ? `<p>Recógelo en: <b>${esc(C.address)}</b>${wazeLink() ? ` · <a href="${esc(wazeLink())}" target="_blank" rel="noopener" style="text-decoration:underline">Abrir en Waze</a>` : ''}${mapLink() ? ` · <a href="${esc(mapLink())}" target="_blank" rel="noopener" style="text-decoration:underline">Google Maps</a>` : ''}</p>` : ''}</div>
     ${o.pay === 'transferencia' ? `<div class="box"><h3>Datos para tu pago</h3><p>${esc(C.bank || 'Te enviaremos los datos bancarios por WhatsApp o correo al confirmar tu pedido.')}</p><p>Indica tu número de pedido <b>${esc(o.num)}</b> en la boleta o transferencia.</p></div>` : ''}
-    <div class="ctas">${w ? `<a class="btn dark" href="${esc(w)}" target="_blank" rel="noopener">${ico('wa', 18)} Enviar por WhatsApp</a>` : ''}<a class="btn out" href="#/tienda">Seguir comprando</a></div></div>`;
+    <div class="ctas">${w ? `<a class="btn dark" href="${esc(w)}" target="_blank" rel="noopener">${ico('wa', 18)} Enviar pedido por WhatsApp</a>` : ''}<a class="btn out" href="#/tienda">Seguir comprando</a></div></div>`;
 };
 const notFound = () => `<div class="wrap done"><h1 class="h2">No encontramos esta página</h1><p class="lead" style="margin:16px auto 30px">Puede que el producto ya no esté disponible.</p><a class="btn dark" href="#/tienda">Ir a la tienda</a></div>`;
 
@@ -233,13 +261,21 @@ const render = () => {
   chrome(); drawCount();
   const h = location.hash.replace(/^#\/?/, ''), [a, b] = h.split('/').map(decodeURIComponent);
   const html = !a ? home() : a === 'tienda' ? listing('') : a === 'c' ? listing(b) : a === 'p' ? product(b) : a === 'combo' ? comboPage(b) : a === 'pedido' ? checkout() : a === 'gracias' ? thanks() : notFound();
-  const y = window.scrollY; $('app').innerHTML = html; if (rendered === location.hash) window.scrollTo(0, y);
+  const y = window.scrollY, fresh = rendered !== location.hash; $('app').innerHTML = html; if (!fresh) window.scrollTo({top:y, behavior:'instant'});
   rendered = location.hash;
+  loadPixel();
+  if (fresh && pixelOn()) {
+    if (pxFirst) pxFirst = false; else track('PageView');
+    const p = a === 'p' ? T.bySlug(b) : null;
+    if (p) track('ViewContent', {content_ids:[p.sku || p.id], content_name:p.name, content_category:catName(p), content_type:'product', value:T.price(p), currency:'GTQ'});
+    if (a === 'pedido' && cartLive().length) { const t = cartTot(); track('InitiateCheckout', {content_ids:cartLive().map(l => (T.prod(l.id).sku || l.id)), num_items:cartCount(), value:T.r2(t.sub - t.disc), currency:'GTQ'}) }
+    if (a === 'c' && T.cat(b)) track('ViewContent', {content_name:T.cat(b).name, content_type:'product_group'});
+  }
   document.title = a === 'p' && T.bySlug(b) ? `${T.bySlug(b).name} · ASPEN` : a === 'c' && T.cat(b) ? `${T.cat(b).name} · ASPEN` : 'ASPEN · Mobiliario de oficina de alta gama';
   if ($('cart').classList.contains('on')) drawCart();
 };
-let rendered = null;
-window.addEventListener('hashchange', () => { if (/^#\/?panel$/.test(location.hash)) { location.href = 'panel.html'; return } if (/^#(contacto)?$/.test(location.hash)) return; CO.err = ''; closeAll(true); render(); window.scrollTo(0, 0) });
+let rendered = null, pxFirst = true;
+window.addEventListener('hashchange', () => { clearTimeout(waTimer); waPending = false; if (/^#\/?panel$/.test(location.hash)) { location.href = 'panel.html'; return } if (/^#(contacto)?$/.test(location.hash)) return; CO.err = ''; closeAll(true); render(); window.scrollTo({top:0, behavior:'instant'}) });
 window.addEventListener('scroll', () => $('hd').classList.toggle('sc', window.scrollY > 10), {passive:true});
 
 /* ---------- eventos ---------- */
@@ -275,11 +311,13 @@ document.addEventListener('click', async e => {
     try {
       const o = await T.placeOrder(cartLive(), {name:f.cN.trim(), phone:f.cT.trim(), email:(f.cE || '').trim(), nit:(f.cNit || '').trim() || 'CF', billName:(f.cFn || '').trim(), address:CO.ship === 'domicilio' ? (f.cA || '').trim() : '', zone:CO.ship === 'domicilio' ? (f.cZ || '').trim() : '', dept:CO.ship === 'domicilio' ? (f.cD || '').trim() : ''}, {ship:CO.ship, pay:CO.pay, notes:(f.cO || '').trim()});
       try { sessionStorage.setItem('aspen-ultimo', JSON.stringify(o)) } catch (e) {}
+      track('Purchase', {content_ids:o.items.map(l => l.sku || l.pid), contents:o.items.map(l => ({id:l.sku || l.pid, quantity:l.qty, item_price:l.price})), content_type:'product', num_items:o.items.reduce((a, l) => a + l.qty, 0), value:T.n(o.total), currency:'GTQ', order_id:o.num});
       CART = []; saveCart(); CO = {ship:'domicilio', pay:'transferencia', busy:false, err:''}; location.hash = '#/gracias';
     } catch (err) { CO.busy = false; CO.err = err && err.user ? err.message : 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.'; console.error(err); readCO(); render() }
     return;
   }
 });
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="https://wa.me"]'); if (a) track('Contact', {content_name:'WhatsApp'}); const z = e.target.closest('a[href^="https://waze.com"], a[href^="https://www.google.com/maps"]'); if (z) track('FindLocation') }, true);
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'ship') { readCO(); CO.ship = t.value; if (CO.ship !== 'recoger' && CO.pay === 'tienda') CO.pay = 'transferencia'; render() }

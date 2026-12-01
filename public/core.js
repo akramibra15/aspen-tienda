@@ -30,14 +30,14 @@ T.STATUS = {nuevo:['Nuevo', 'blue'], confirmado:['Confirmado', 'gold'], pagado:[
 T.PAY = {transferencia:'Transferencia o depósito', contraentrega:'Pago contra entrega', tienda:'Pago en tienda'};
 T.SHIP = {domicilio:'Envío a domicilio', recoger:'Recoger en tienda'};
 T.DEFCFG = {
-  announce:'Entrega y armado incluidos en la Ciudad de Guatemala',
+  announce:'Envío incluido en la Ciudad de Guatemala',
   heroKicker:'Colección ejecutiva', heroTitle:'El escritorio donde se toman las grandes decisiones.',
   heroText:'Mobiliario de oficina de alta gama, con acabados en madera, cuero e iluminación integrada.',
   heroImg:'img/ydr375d20e.jpg', heroImg2:'img/yfa398-9c.jpg',
-  storyTitle:'Diseñado para liderar', storyText:'Cada pieza ASPEN combina líneas limpias, materiales nobles y detalles pensados para jornadas largas. Te acompañamos desde la elección hasta la instalación en tu oficina.', storyImg:'img/h508.jpg',
-  whatsapp:'', email:'', phone:'', address:'Ciudad de Guatemala', waze:'ASPEN GT', hours:'Lunes a viernes · 8:00 a 17:00',
-  shipText:'Entregamos y armamos sin costo en la Ciudad de Guatemala. Para el interior te cotizamos el envío.',
-  bank:'', shipFee:0,
+  storyTitle:'Diseñado para liderar', storyText:'Cada pieza ASPEN combina líneas limpias, materiales nobles y detalles pensados para jornadas largas. Te acompañamos desde la elección hasta la entrega en tu oficina.', storyImg:'img/h508.jpg',
+  whatsapp:'50240452053', email:'', phone:'+502 4045 2053', address:'Ciudad de Guatemala', waze:'ASPEN GT', hours:'Lunes a viernes · 8:00 a 17:00',
+  shipText:'Envío incluido en la Ciudad de Guatemala. Para el interior te cotizamos el envío.',
+  bank:'', shipFee:0, metaPixel:'',
   comboOn:true, comboPct:10, comboA:'escritorios', comboB:'sillas', comboTitle:'Arma tu combo', comboText:'Elige un escritorio y tu silla ejecutiva, y llévatelos con descuento sobre el total.'
 };
 T.C = () => ({...T.DEFCFG, ...T.cfg});
