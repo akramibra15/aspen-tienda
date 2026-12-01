@@ -37,7 +37,7 @@ T.DEFCFG = {
   storyTitle:'Diseñado para liderar', storyText:'Cada pieza ASPEN combina líneas limpias, materiales nobles y detalles pensados para jornadas largas. Te acompañamos desde la elección hasta la entrega en tu oficina.', storyImg:'img/h508.jpg',
   whatsapp:'50240452053', email:'', phone:'+502 4045 2053', address:'Ciudad de Guatemala', waze:'ASPEN GT', hours:'Lunes a viernes · 8:00 a 17:00',
   shipText:'Envío incluido en la Ciudad de Guatemala. Para el interior te cotizamos el envío.',
-  bank:'', shipFee:0,
+  bank:'', shipFee:0, metaPixel:'',
   comboOn:true, comboPct:10, comboA:'escritorios', comboB:'sillas', comboTitle:'Arma tu combo', comboText:'Elige un escritorio y tu silla ejecutiva, y llévatelos con descuento sobre el total.'
 };
 T.C = () => ({...T.DEFCFG, ...T.cfg});

@@ -15,6 +15,18 @@ const cartSub = () => T.cartTotals(cartLive()).sub;
 const cartTot = () => T.cartTotals(cartLive());
 const maxQty = p => p.backorder ? 99 : T.stock(p);
 const drawCount = () => { const n = cartCount(); $('cn').textContent = n ? n : '' };
+/* ---------- Píxel de Meta (Facebook / Instagram) ----------
+   Se activa solo si en el panel se escribe el ID del píxel (Portada y textos → Marketing). */
+let PX = '';
+const pixelOn = () => !!(PX && window.fbq);
+const track = (ev, p) => { try { if (pixelOn()) window.fbq('track', ev, p || {}) } catch (e) {} };
+const loadPixel = () => {
+  const id = String(T.C().metaPixel || '').replace(/\D/g, ''); if (!id || PX) return; PX = id;
+  /* código base de Meta (el mismo de su página), cargado desde este archivo */
+  !function(f, b, e, v, n, t, s){ if (f.fbq) return; n = f.fbq = function(){ n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s) }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+  window.fbq('init', id); window.fbq('track', 'PageView');
+};
+const pxItem = (p, qty) => ({id:p.sku || p.id, quantity:qty || 1, item_price:T.price(p)});
 const addCart = (id, qty, color) => {
   const p = T.prod(id); if (!p) return;
   if (T.avail(p) === 'agotado') { toast('Este producto está agotado por el momento.'); return }
@@ -23,12 +35,14 @@ const addCart = (id, qty, color) => {
   if (n <= now) { toast(`Solo hay ${mx} unidades disponibles de este producto.`); return }
   if (l) l.qty = n; else CART.push({id, qty:n, color:color || ''});
   saveCart(); toast(`${p.name} se agregó a tu carrito.`, 'Ver carrito', openCart);
+  track('AddToCart', {content_ids:[p.sku || p.id], content_name:p.name, content_type:'product', contents:[pxItem(p, n - now)], value:T.r2(T.price(p) * (n - now)), currency:'GTQ'});
 };
 const addCombo = () => {
   const d = T.prod(CB.desk), c = T.prod(CB.chair); if (!d || !c) return;
   const n = Math.max(1, T.n(CB.qty)); if (n > maxQty(c)) { toast(`Solo hay ${maxQty(c)} unidades disponibles de ${c.name}.`); return }
   const id = T.uid('cb'); CART.push({id:d.id, qty:1, color:CB.dColor || (d.colors || [])[0] || '', combo:id}, {id:c.id, qty:n, color:CB.cColor || (c.colors || [])[0] || '', combo:id});
   saveCart(); toast(`Combo agregado con ${T.comboPct()}% de descuento.`, 'Ver carrito', openCart);
+  track('AddToCart', {content_ids:[d.sku || d.id, c.sku || c.id], content_name:'Combo ' + d.name + ' + ' + c.name, content_type:'product', contents:[pxItem(d, 1), pxItem(c, n)], value:T.r2((T.price(d) + T.price(c) * n) * (1 - T.comboPct() / 100)), currency:'GTQ'});
 };
 
 /* ---------- utilidades de vista ---------- */
@@ -247,12 +261,20 @@ const render = () => {
   chrome(); drawCount();
   const h = location.hash.replace(/^#\/?/, ''), [a, b] = h.split('/').map(decodeURIComponent);
   const html = !a ? home() : a === 'tienda' ? listing('') : a === 'c' ? listing(b) : a === 'p' ? product(b) : a === 'combo' ? comboPage(b) : a === 'pedido' ? checkout() : a === 'gracias' ? thanks() : notFound();
-  const y = window.scrollY; $('app').innerHTML = html; if (rendered === location.hash) window.scrollTo({top:y, behavior:'instant'});
+  const y = window.scrollY, fresh = rendered !== location.hash; $('app').innerHTML = html; if (!fresh) window.scrollTo({top:y, behavior:'instant'});
   rendered = location.hash;
+  loadPixel();
+  if (fresh && pixelOn()) {
+    if (pxFirst) pxFirst = false; else track('PageView');
+    const p = a === 'p' ? T.bySlug(b) : null;
+    if (p) track('ViewContent', {content_ids:[p.sku || p.id], content_name:p.name, content_category:catName(p), content_type:'product', value:T.price(p), currency:'GTQ'});
+    if (a === 'pedido' && cartLive().length) { const t = cartTot(); track('InitiateCheckout', {content_ids:cartLive().map(l => (T.prod(l.id).sku || l.id)), num_items:cartCount(), value:T.r2(t.sub - t.disc), currency:'GTQ'}) }
+    if (a === 'c' && T.cat(b)) track('ViewContent', {content_name:T.cat(b).name, content_type:'product_group'});
+  }
   document.title = a === 'p' && T.bySlug(b) ? `${T.bySlug(b).name} · ASPEN` : a === 'c' && T.cat(b) ? `${T.cat(b).name} · ASPEN` : 'ASPEN · Mobiliario de oficina de alta gama';
   if ($('cart').classList.contains('on')) drawCart();
 };
-let rendered = null;
+let rendered = null, pxFirst = true;
 window.addEventListener('hashchange', () => { clearTimeout(waTimer); waPending = false; if (/^#\/?panel$/.test(location.hash)) { location.href = 'panel.html'; return } if (/^#(contacto)?$/.test(location.hash)) return; CO.err = ''; closeAll(true); render(); window.scrollTo({top:0, behavior:'instant'}) });
 window.addEventListener('scroll', () => $('hd').classList.toggle('sc', window.scrollY > 10), {passive:true});
 
@@ -289,11 +311,13 @@ document.addEventListener('click', async e => {
     try {
       const o = await T.placeOrder(cartLive(), {name:f.cN.trim(), phone:f.cT.trim(), email:(f.cE || '').trim(), nit:(f.cNit || '').trim() || 'CF', billName:(f.cFn || '').trim(), address:CO.ship === 'domicilio' ? (f.cA || '').trim() : '', zone:CO.ship === 'domicilio' ? (f.cZ || '').trim() : '', dept:CO.ship === 'domicilio' ? (f.cD || '').trim() : ''}, {ship:CO.ship, pay:CO.pay, notes:(f.cO || '').trim()});
       try { sessionStorage.setItem('aspen-ultimo', JSON.stringify(o)) } catch (e) {}
+      track('Purchase', {content_ids:o.items.map(l => l.sku || l.pid), contents:o.items.map(l => ({id:l.sku || l.pid, quantity:l.qty, item_price:l.price})), content_type:'product', num_items:o.items.reduce((a, l) => a + l.qty, 0), value:T.n(o.total), currency:'GTQ', order_id:o.num});
       CART = []; saveCart(); CO = {ship:'domicilio', pay:'transferencia', busy:false, err:''}; location.hash = '#/gracias';
     } catch (err) { CO.busy = false; CO.err = err && err.user ? err.message : 'No pudimos enviar tu pedido. Intenta de nuevo o escríbenos por WhatsApp.'; console.error(err); readCO(); render() }
     return;
   }
 });
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="https://wa.me"]'); if (a) track('Contact', {content_name:'WhatsApp'}); const z = e.target.closest('a[href^="https://waze.com"], a[href^="https://www.google.com/maps"]'); if (z) track('FindLocation') }, true);
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.name === 'ship') { readCO(); CO.ship = t.value; if (CO.ship !== 'recoger' && CO.pay === 'tienda') CO.pay = 'transferencia'; render() }
